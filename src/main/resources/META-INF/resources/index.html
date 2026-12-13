@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Motor de cotización - apoyo visual</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; color: #222; }
+        h1 { font-size: 22px; }
+        section { border: 1px solid #ccc; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+        h2 { margin-top: 0; font-size: 18px; }
+        label { display: block; margin: 8px 0; }
+        input, select { padding: 6px; margin-left: 6px; }
+        button { padding: 8px 14px; margin: 8px 8px 0 0; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        td { padding: 6px; border-bottom: 1px solid #eee; }
+        td:last-child { text-align: right; }
+        .total td { font-weight: bold; border-top: 2px solid #222; }
+        .error { color: #b00020; margin-top: 10px; }
+        .hidden { display: none; }
+
+        /* Al imprimir solo se muestra la sección elegida y sin formularios ni botones */
+        @media print {
+            h1, form, button, .error { display: none; }
+            section { display: none; border: none; }
+            body[data-print="quote"] #quote,
+            body[data-print="emit"] #emit,
+            body[data-print="find"] #find { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>Motor de cotización y emisión de pólizas</h1>
+
+<!-- 1. POST /quotes -->
+<section id="quote">
+    <h2>COTIZACIÓN</h2>
+    <form id="quoteForm">
+        <label>Producto
+            <select id="product">
+                <option value="AUTO">Auto</option>
+                <option value="HOME">Hogar</option>
+                <option value="LIFE">Vida</option>
+            </select>
+        </label>
+
+        <div data-product="AUTO">
+            <label>Valor del vehículo <input id="vehicleValue" type="number" value="20000"></label>
+            <label>Edad del conductor <input id="driverAge" type="number" value="22"></label>
+        </div>
+        <div data-product="HOME" class="hidden">
+            <label>Valor asegurado <input id="insuredValue" type="number" value="100000"></label>
+        </div>
+        <div data-product="LIFE" class="hidden">
+            <label>Edad <input id="age" type="number" value="40"></label>
+            <label>Fumador <input id="smoker" type="checkbox"></label>
+        </div>
+
+        <button type="submit">Cotizar</button>
+    </form>
+    <div id="quoteResult"></div>
+    <button class="hidden" id="quotePdf" onclick="savePdf('quote')">Guardar PDF</button>
+</section>
+
+<!-- 2. POST /policies -->
+<section id="emit">
+    <h2>GENERACIÓN DE PÓLIZA</h2>
+    <form id="emitForm">
+        <label>Id de cotización <input id="quoteId" size="40"></label>
+        <button type="submit">Emitir póliza</button>
+    </form>
+    <div id="emitResult"></div>
+    <button class="hidden" id="emitPdf" onclick="savePdf('emit')">Guardar PDF</button>
+</section>
+
+<!-- 3. GET /policies/{id} -->
+<section id="find">
+    <h2>CONSULTA DE PÓLIZA</h2>
+    <form id="findForm">
+        <label>Id de póliza <input id="policyId" size="40"></label>
+        <button type="submit">Buscar</button>
+    </form>
+    <div id="findResult"></div>
+    <button class="hidden" id="findPdf" onclick="savePdf('find')">Guardar PDF</button>
+</section>
+
+<script>
+    const PRODUCT_NAMES = { AUTO: 'Auto', HOME: 'Hogar', LIFE: 'Vida' };
+
+    // Muestra solo los campos del producto elegido
+    document.getElementById('product').addEventListener('change', event => {
+        document.querySelectorAll('[data-product]').forEach(div =>
+            div.classList.toggle('hidden', div.dataset.product !== event.target.value));
+    });
+
+    // Arma el JSON que espera POST /quotes según el producto
+    function quoteBody() {
+        const product = value('product');
+        if (product === 'AUTO') return { product, vehicleValue: value('vehicleValue'), driverAge: value('driverAge') };
+        if (product === 'HOME') return { product, insuredValue: value('insuredValue') };
+        return { product, age: value('age'), smoker: document.getElementById('smoker').checked };
+    }
+
+    document.getElementById('quoteForm').addEventListener('submit', event => {
+        event.preventDefault();
+        show('quote', () => call('POST', '/quotes', quoteBody()), quote => {
+            document.getElementById('quoteId').value = quote.quoteId; // deja listo el paso 2
+            return row('Id de cotización', quote.quoteId)
+                + row('Producto', PRODUCT_NAMES[quote.product])
+                + row('Prima base', money(quote.basePremium))
+                + quote.surcharges.map(s => row('+ ' + s.description, money(s.amount))).join('')
+                + quote.discounts.map(d => row('− ' + d.description, money(d.amount))).join('')
+                + row('Prima convenida', money(quote.agreedPremium), 'total');
+        });
+    });
+
+    document.getElementById('emitForm').addEventListener('submit', event => {
+        event.preventDefault();
+        show('emit', () => call('POST', '/policies', { quoteId: value('quoteId') }), policy => {
+            document.getElementById('policyId').value = policy.policyId; // deja listo el paso 3
+            return policyRows(policy);
+        });
+    });
+
+    document.getElementById('findForm').addEventListener('submit', event => {
+        event.preventDefault();
+        show('find', () => call('GET', '/policies/' + encodeURIComponent(value('policyId'))), policyRows);
+    });
+
+    function policyRows(policy) {
+        return row('Id de póliza', policy.policyId)
+            + row('Id de cotización', policy.quoteId)
+            + row('Producto', PRODUCT_NAMES[policy.product])
+            + row('Prima base', money(policy.basePremium))
+            + row('Prima convenida', money(policy.agreedPremium), 'total');
+    }
+
+    // Llama al endpoint y muestra la tabla con el resultado, o el mensaje de error
+    async function show(section, request, toRows) {
+        const result = document.getElementById(section + 'Result');
+        const pdfButton = document.getElementById(section + 'Pdf');
+        try {
+            const data = await request();
+            result.innerHTML = '<table>' + toRows(data) + '</table>';
+            pdfButton.classList.remove('hidden');
+        } catch (error) {
+            result.innerHTML = '<p class="error">' + escape(error.message) + '</p>';
+            pdfButton.classList.add('hidden');
+        }
+    }
+
+    async function call(method, url, body) {
+        const response = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : null;
+        if (!response.ok) throw new Error(errorMessage(response.status, data));
+        return data;
+    }
+
+    // 404/422 traen "message"; los 400 de validación traen "violations"
+    function errorMessage(status, data) {
+        if (data && data.message) return data.message;
+        if (data && data.violations) return data.violations.map(v => v.message).join('. ');
+        return 'Error ' + status;
+    }
+
+    function savePdf(section) {
+        document.body.dataset.print = section;
+        window.print(); // el navegador permite "Guardar como PDF"
+    }
+
+    function money(amount) {
+        return Number(amount).toFixed(2);
+    }
+
+    function value(id) {
+        return document.getElementById(id).value.trim();
+    }
+
+    function row(label, content, cssClass = '') {
+        return '<tr class="' + cssClass + '"><td>' + escape(label) + '</td><td>' + escape(content) + '</td></tr>';
+    }
+
+    function escape(text) {
+        const div = document.createElement('div');
+        div.textContent = String(text);
+        return div.innerHTML;
+    }
+</script>
+
+</body>
+</html>
