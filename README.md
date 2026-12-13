@@ -4,10 +4,6 @@ Servicio para cotizar seguros de Auto, Hogar y Vida.
 
 **Stack:** Java 25, Quarkus 4, Gradle.
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
-
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
-
 ## Cómo correrlo
 
 ```shell
@@ -118,7 +114,7 @@ Las pólizas siguen la misma estructura: `Policy` (dominio), `PolicyService` y `
   - *Abierto/cerrado:* agregar un producto o una regla de emisión no modifica el servicio ni la fórmula.
   - *Inversión de dependencias:* los servicios dependen de interfaces de repositorio, no de la implementación en memoria.
 - **KISS, YAGNI y DRY:** solo se implementó lo que pide el enunciado, y la fórmula y las validaciones están en un solo lugar. Sin agregar nuevas funcionalidades innecesarias, lo de evitar que se generen nuevas polizas lo agregué solo porque me parece una regla de negocio consistente y queda a modo de evaluación.
-- **Factory Method:** `Quote.create(...)` y `Policy.emitFrom(...)` crean los objetos con su `id` en un solo lugar.
+- **Static Factory Method:** Quote.create(...) y Policy.emitFrom(...) crean el objeto con su id, sin exponer el constructor al resto del código.
 - **Value Object:** `Premium` y `PremiumAdjustment` son `record` inmutables: se definen por sus valores y no cambian una vez creados.
 
 ## Supuestos
@@ -137,6 +133,18 @@ Las pólizas siguen la misma estructura: `Policy` (dominio), `PolicyService` y `
 - **Moneda:** el enunciado no la define; los montos son números sin unidad.
 - **JUnit:** las pruebas usan la API JUnit Jupiter (JUnit 5)
 - **Vida y los 70 años:** se puede cotizar a cualquier edad; la regla se aplica solo al emitir, como indica el enunciado.
+
+## Mejoras Futuras
+
+Las mejoras que podrian quedar a futuro, podria ser:
+
+- Posible duplicación de pólizas por concurrencia. uso ConcurrentHashMap y se podria duplicar si llegan 2 peticiones al mismo tiempo, mi recomendación sería encapsular ambas operaciones en el repositorio mediante una operación atómica, por ejemplo saveIfAbsent, con quoteId como filtro.
+- Uso @ApplicationScoped en los pricers del dominio. En una arquitectura hexagonal estricta, el dominio debería ser independiente del framework. Podría quitar las anotaciones del dominio y registrar los pricers desde una clase de configuración en infrastructure, con métodos @Produces.
+- Casts explícitos en los Pricer, se podria implementar y mejorar con una solución mediante genéricos para mejorar la seguridad de tipos, lo dejé así por simplicidad (KISS)
+- Agregaría una prueba de integración con @QuarkusTest para los 3 endpoints.
+- Si se cotiza un producto que no existe (ejemplo: "product": "AHORRO"), responde 400 sin mensaje. Se podría agregar un mapper con un mensaje claro.
+
+Dado que seguimos los patrones KISS, YAGNI y DRY no se implementaron para evitar agregar funcionalidad innecesaria y que luego genere costo de mantenimiento.
 
 ## Glosario
 
