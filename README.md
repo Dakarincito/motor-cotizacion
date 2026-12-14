@@ -139,6 +139,7 @@ Las pólizas siguen la misma estructura: `Policy` (dominio), `PolicyService` y `
 Las mejoras que podrían quedar a futuro son:
 
 - Posible duplicación de pólizas por concurrencia. Uso ConcurrentHashMap y se podría duplicar si llegan 2 peticiones al mismo tiempo. Mi recomendación sería encapsular ambas operaciones en el repositorio mediante una operación atómica, por ejemplo saveIfAbsent, con quoteId como filtro.
+- - Persistencia en una base de datos (por ejemplo, Hibernate ORM Panache), ya que hoy los datos se pierden al reiniciar la aplicación. Gracias a la arquitectura hexagonal, solo habría que crear nuevas implementaciones de QuoteRepository y PolicyRepository en infrastructure, sin modificar el dominio ni los casos de uso.
 - Uso @ApplicationScoped en los pricers del dominio. En una arquitectura hexagonal estricta, el dominio debería ser independiente del framework. Podría quitar las anotaciones del dominio y registrar los pricers desde una clase de configuración en infrastructure, con métodos @Produces.
 - Casts explícitos en los Pricer. Se podrían reemplazar por pattern matching con instanceof (por ejemplo, `if (data instanceof AutoQuoteData auto)`), que valida el tipo y lo convierte en un solo paso, o por una solución con genéricos para mejorar la seguridad de tipos. Lo dejé así por simplicidad (KISS).
 - Agregaría una prueba de integración con @QuarkusTest para los 3 endpoints.
