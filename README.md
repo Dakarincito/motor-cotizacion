@@ -18,6 +18,21 @@ En Windows: `.\gradlew.bat quarkusDev`. La aplicación queda en `http://localhos
 ./gradlew test
 ```
 
+En Windows: `.\gradlew.bat test`.
+
+Pruebas unitarias con JUnit 5.
+
+**Cálculo de primas (pedidas en el desafío):**
+
+- `AutoPricerTest`: prima base de 3 % y recargo de 20 % para conductores menores de 25 años (22, 24 y 25 años).
+- `HomePricerTest`: prima base de 0,15 % del valor asegurado, sin recargos.
+- `LifePricerTest`: prima base por tramo de edad y recargo de 50 % para fumadores.
+
+**Adicionales (no las pide el desafío, pero considero importante agregarlas porque cubren la emisión y consulta de pólizas):**
+
+- `LifeQuoteDataTest`: regla de emisión de Vida (se emite hasta los 70 años y se rechaza desde los 71).
+- `PolicyServiceTest`: emisión y consulta de una póliza.
+
 ## Endpoint
 
 `POST /quotes`: calcula la prima base y la prima convenida, con su desglose.
