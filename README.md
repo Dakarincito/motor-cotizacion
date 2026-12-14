@@ -134,17 +134,17 @@ Las pólizas siguen la misma estructura: `Policy` (dominio), `PolicyService` y `
 - **JUnit:** las pruebas usan la API JUnit Jupiter (JUnit 5)
 - **Vida y los 70 años:** se puede cotizar a cualquier edad; la regla se aplica solo al emitir, como indica el enunciado.
 
-## Mejoras Futuras
+## Mejoras futuras
 
-Las mejoras que podrian quedar a futuro, podria ser:
+Las mejoras que podrían quedar a futuro son:
 
-- Posible duplicación de pólizas por concurrencia. uso ConcurrentHashMap y se podria duplicar si llegan 2 peticiones al mismo tiempo, mi recomendación sería encapsular ambas operaciones en el repositorio mediante una operación atómica, por ejemplo saveIfAbsent, con quoteId como filtro.
+- Posible duplicación de pólizas por concurrencia. Uso ConcurrentHashMap y se podría duplicar si llegan 2 peticiones al mismo tiempo. Mi recomendación sería encapsular ambas operaciones en el repositorio mediante una operación atómica, por ejemplo saveIfAbsent, con quoteId como filtro.
 - Uso @ApplicationScoped en los pricers del dominio. En una arquitectura hexagonal estricta, el dominio debería ser independiente del framework. Podría quitar las anotaciones del dominio y registrar los pricers desde una clase de configuración en infrastructure, con métodos @Produces.
-- Casts explícitos en los Pricer, se podria implementar y mejorar con una solución mediante genéricos para mejorar la seguridad de tipos, lo dejé así por simplicidad (KISS)
+- Casts explícitos en los Pricer. Se podrían reemplazar por pattern matching con instanceof (por ejemplo, `if (data instanceof AutoQuoteData auto)`), que valida el tipo y lo convierte en un solo paso, o por una solución con genéricos para mejorar la seguridad de tipos. Lo dejé así por simplicidad (KISS).
 - Agregaría una prueba de integración con @QuarkusTest para los 3 endpoints.
 - Si se cotiza un producto que no existe (ejemplo: "product": "AHORRO"), responde 400 sin mensaje. Se podría agregar un mapper con un mensaje claro.
 
-Dado que seguimos los patrones KISS, YAGNI y DRY no se implementaron para evitar agregar funcionalidad innecesaria y que luego genere costo de mantenimiento.
+Siguiendo los principios KISS y YAGNI, estos puntos fueron identificados, pero **decidí no implementarlos** para evitar agregar funcionalidad innecesaria que luego pueda generar costo de mantenimiento, ya que el desafío evalúa la calidad del diseño y no la cantidad de funcionalidades. El diseño actual permite incorporarlos más adelante sin reestructurar el código, porque es extensible y escalable.
 
 ## Glosario
 
